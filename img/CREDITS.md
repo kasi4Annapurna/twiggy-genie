@@ -30,3 +30,12 @@
 - dal-makhani: Marajozkee, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Dal_Makhani_01.jpg
 - medu-vada: Rangan Datta Wiki, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Medu_Vada_at_Murlis,_Kolkata.jpg
 - veg-manchurian: Fatimahope, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Veg_manchurian_Balls.jpg
+- fruit-custard: Aliva Sahoo, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Fruit_Custard_2.jpg
+- grilled-chicken-bowl: HaJunkiyada, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Liat_Portal_for_Foodie_Disorder_-_Grilled_chicken_with_rice,_potatoes_and_vegetables.jpg
+- gulab-jamun: Gaurav Dhwaj Khadka, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Gulab_Jamun_1.jpg
+- jeera-rice: Marajozkee, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Jeera_rice.jpg
+- kadai-paneer: Dina Said, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Egyptian_food_Koshary.jpg
+- masala-dosa: Saisumanth532, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Masala_Dosa_02.jpg
+- mutton-biryani: Subhrajyoti07, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:A_home_made_plate_of_mutton_biryani_served_with_chicken_kassa_cooked_in_the_bengali_style.jpg
+- prawn-curry: Satdeep Gill, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Crab_and_Prawn_Curry_at_World_Heritage_Cuisine_Summit_%26_Food_Festival_2018_(Day_2)_-_17.jpg
+- sprouts-chaat: Bingo2310, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Sprout_Chaat.jpg
