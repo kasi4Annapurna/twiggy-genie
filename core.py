@@ -115,6 +115,19 @@ def view(d, p):  # whitelist only: restaurant descriptions never reach the model
                 restaurant_id=d["rid"], restaurant=str(r["name"])[:80], rating=r.get("rating"),
                 eta_min=eta(d["rid"], p, d["prep"]))
 
+def match(query, name):  # every word must appear, so "veg biryani" finds "Veg Dum Biryani"
+    return all(w in name.lower() for w in query.lower().split())
+
+def status(t):  # tells the user and the model why a list can be empty
+    city = user(t)["city"]
+    here = [r for r in R.values() if r["city"].lower() == city.lower()]
+    now = os.getenv("NOW") or datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%H:%M")
+    n = sum(map(is_open, here))
+    if n: return f"Time {now} IST. {n} restaurants are open in {city}."
+    hours = sorted(r["open_hours"] for r in here if r.get("is_open"))
+    opens = f" The earliest opens at {hours[0].split('-')[0]} IST." if hours else ""
+    return f"Time {now} IST. All restaurants in {city} are closed now.{opens}"
+
 def available(p):
     for d in D.values():
         r = R[d["rid"]]
@@ -127,7 +140,7 @@ def search(t, query="", cuisine="", veg_only=False, max_price=0, min_rating=0, m
         r = R[d["rid"]]
         c = str(pick(r, "cuisine", "cuisines", default="")).lower()
         if (d["spice"] or 0) < min_spice: continue
-        if query.lower() not in d["name"].lower() or cuisine.lower() not in c: continue
+        if not match(query, d["name"]) or cuisine.lower() not in c: continue
         if veg_only and d["diet"] not in ("veg", "vegetarian", "jain"): continue
         if max_price and d["price"] > max_price: continue
         if float(r.get("rating") or 0) < min_rating: continue
@@ -221,7 +234,7 @@ def taste(t):
 
 def compare(t, query):
     p = user(t)
-    hits = [view(d, p) for d in available(p) if query.lower() in d["name"].lower()]
+    hits = [view(d, p) for d in available(p) if match(query, d["name"])]
     if not hits: return {}
     return {"cheapest": min(hits, key=lambda v: v["price"]), "fastest": min(hits, key=lambda v: v["eta_min"]),
             "top_rated": max(hits, key=lambda v: v["rating"] or 0)}
@@ -258,9 +271,11 @@ def cravings(t, workout=False):
     if workout: why, words = "After your workout (picked by ingredient name)", "chicken|egg|paneer|dal|sprout|chana|soya"
     elif w and w["precipitation"] > 0: why, words = "It is raining", "bajji|bhaji|pakora|pakoda|soup|chai|tea|vada"
     elif w and w["temperature_2m"] >= 32: why, words = "It is hot outside", "lassi|juice|shake|curd|ice|salad|soda"
+    elif hour < 5 or hour >= 22: why, words = "Late night", "."
     elif hour < 11: why, words = "Breakfast time", "idli|dosa|poha|upma|paratha|coffee|chai"
     elif 16 <= hour < 19: why, words = "Snack time", "samosa|chaat|roll|vada|chai|coffee"
-    else: why, words = "Time for a meal", "biryani|thali|meal|rice|curry|roti"
+    else: why, words = "Lunch time" if hour < 16 else "Dinner time", "biryani|thali|meal|rice|curry|roti"
+    if "closed now" in status(t): why = status(t)
     fav = taste(t).get("favourites", [])
     hits = [d for d in available(p) if re.search(rf"\b({words})", d["name"].lower())]
     hits.sort(key=lambda d: (d["name"] not in fav, -float(R[d["rid"]].get("rating") or 0)))

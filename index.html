@@ -51,7 +51,7 @@ async function auth(k){const profile={diet:$('diet').value,allergens:$('allergen
 const r=await(await fetch('/api/'+k,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value,password:$('password').value,profile})})).json();
 if(!r.token)return $('err').textContent=r.error;token=r.token;
 const p=await(await fetch('/api/profile',{headers:headers()})).json();budget=p.budget;$('auth').hidden=true;$('app').hidden=false;mood();call('/api/taste').then(x=>say(x.favourites?'Welcome back! Craving '+x.favourites[0]+' again? Say "my usual".':'Hi! Tell me your craving, budget and time limit.','bot'));
-const h=new Date().getHours(),meal=h<11?'breakfast':h<16?'lunch':h<19?'snacks':'dinner';
+const h=new Date().getHours(),meal=h<5||h>=22?'a late-night bite':h<11?'breakfast':h<16?'lunch':h<19?'snacks':'dinner';
 for(const t of ['Suggest '+meal,'My usual','Kuch spicy under ₹300']){const b=document.createElement('button');b.textContent=t;b.onclick=()=>send(t);$('ideas').append(b)}}
 async function send(text){const m=text||$('msg').value.trim();if(!m||busy)return;busy=true;$('msg').value='';$('yes').hidden=true;say(m,'me');
 const steps=[];let draft=null;const res=await fetch('/api/chat/stream',{method:'POST',headers:headers(),body:JSON.stringify({message:m})});

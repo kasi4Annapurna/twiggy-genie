@@ -36,4 +36,17 @@ r = core.cravings(m)
 assert r["why"] == "It is raining" and r["picks"]
 assert all(core.safe(core.D[v["dish_id"]], core.user(m)) for v in r["picks"] + core.cravings(m, True)["picks"])
 print("rain picks:", [v["dish"] for v in r["picks"]])
+v = new(city="Mumbai")
+assert any(x["dish"].startswith("Veg Dum Biryani") for x in core.search(v, "veg biryani")["results"])
+os.environ["NOW"] = "05:00"  # some Mumbai places run until 02:00
+assert "closed now" in core.status(v) and "10:00" in core.status(v)
+assert core.search(v)["results"] == [] and "closed now" in core.cravings(v)["why"]
+for clock, label in (("00:18", "closed now"), ("08:00", "closed now"), ("13:00", "Lunch"), ("17:00", "Snack"), ("20:00", "Dinner")):
+    os.environ["NOW"] = clock
+    core.weather = lambda city: None
+    why = core.cravings(new(city="Bengaluru"))["why"]
+    assert label in why, (clock, why)
+os.environ["NOW"] = "00:18"
+r = core.cravings(new(city="Mumbai"))
+assert r["why"] == "Late night" and r["picks"]
 print("ALL PASSED")
