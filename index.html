@@ -20,6 +20,15 @@ aside{background:var(--card);border:1px solid var(--line);border-radius:16px;pad
 .tile{flex:0 0 128px;border:0;border-radius:18px;padding:0;overflow:hidden;background:var(--card);box-shadow:0 6px 16px #7a2a0033;text-align:left;transition:transform .15s}.tile:hover{transform:translateY(-4px)}
 .pic{position:relative;height:92px;display:grid;place-items:center;font-size:3rem}.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.tile span{display:block;padding:8px;font-size:.85rem}
 #mood h3,#mood p{flex-basis:100%;margin:2px 0}@media(prefers-reduced-motion:reduce){.tile{transition:none}}
+
+:root{--bg:#f7f7f8;--card:#fff;--ink:#1c1c1c;--line:#e8e8e8;--pop:#e23744}
+@media(prefers-color-scheme:dark){:root{--bg:#121212;--card:#1e1e1e;--ink:#f2f2f2;--line:#333}}
+main{max-width:1100px}.hero{background:linear-gradient(135deg,#e23744,#ff7e4b);padding:40px 24px;text-align:center}.hero h1{font-style:italic}
+.go,.me{background:#e23744;color:#fff;border:0}input,select{box-shadow:0 2px 8px #0000000f}
+#msg{border-radius:30px;padding:14px 20px}button{border-radius:12px}
+.rail .tile{flex-basis:110px;background:transparent;box-shadow:none;text-align:center}.rail .pic{height:110px;border-radius:50%;overflow:hidden}
+#mood .tile{flex:1 1 180px;max-width:240px;border:1px solid var(--line);box-shadow:0 4px 14px #0001}#mood .pic{height:130px}
+aside{box-shadow:0 6px 20px #00000014}
 </style>
 <main><header class="hero"><h1>Twiggy Genie</h1><p>Hungry? Just say what you are craving.</p></header><div class="rail" id="rail"></div>
 <div id="auth"><input id="email" type="email" placeholder="Email"><input id="password" type="password" placeholder="Password (8+ characters)">
@@ -45,18 +54,18 @@ const p=await(await fetch('/api/profile',{headers:headers()})).json();budget=p.b
 const h=new Date().getHours(),meal=h<11?'breakfast':h<16?'lunch':h<19?'snacks':'dinner';
 for(const t of ['Suggest '+meal,'My usual','Kuch spicy under ₹300']){const b=document.createElement('button');b.textContent=t;b.onclick=()=>send(t);$('ideas').append(b)}}
 async function send(text){const m=text||$('msg').value.trim();if(!m||busy)return;busy=true;$('msg').value='';$('yes').hidden=true;say(m,'me');
-const steps=[];const res=await fetch('/api/chat/stream',{method:'POST',headers:headers(),body:JSON.stringify({message:m})});
+const steps=[];let draft=null;const res=await fetch('/api/chat/stream',{method:'POST',headers:headers(),body:JSON.stringify({message:m})});
 const rd=res.body.getReader(),dec=new TextDecoder();let buf='';
 for(;;){const{done,value}=await rd.read();buf+=dec.decode(value,{stream:!done})+(done?'\n':'');const parts=buf.split('\n');buf=parts.pop();
-for(const l of parts.filter(Boolean)){const x=JSON.parse(l);if(x.step){steps.push(x.step);say(names[x.step.tool]||x.step.tool,'step')}else finish(x,steps)}if(done)break}busy=false}
+for(const l of parts.filter(Boolean)){const x=JSON.parse(l);if(x.delta){if(!draft){say('','bot');draft=$('log').lastChild}draft.textContent+=x.delta}else if(x.step){if(draft){draft.remove();draft=null}steps.push(x.step);say(names[x.step.tool]||x.step.tool,'step')}else{if(draft)draft.remove();finish(x,steps)}}if(done)break}busy=false}
 function finish(r,steps){if(r.error)return say(r.error,'bot');say(r.reply,'bot');if(spoken||$('voice').checked)speak(r.reply);spoken=false;
 const c=r.cart;$('cart').textContent='';for(const i of c.items){const p=document.createElement('p');p.textContent=i.qty+' × '+i.dish+', ₹'+i.price*i.qty+' ('+i.eta_min+' min)';$('cart').append(p);const w=document.createElement('p');w.className='step';w.textContent=['✓ '+r.safety.diet+' rules',...r.safety.allergens.map(a=>'✓ no '+a.replace('_',' ')),'₹'+i.price,i.eta_min+' min'].join(', ');$('cart').append(w)}
 const n=document.createElement('p');n.className='step';n.textContent=r.safety.hidden+' dishes in your city are blocked by your diet and allergy rules.';$('cart').append(n);
 const b=document.createElement('b');b.textContent=c.items.length?'Total ₹'+c.total:'Empty';$('cart').append(b);
-const did=n=>steps.filter(s=>s.tool===n);const big=c.total>Math.min(2000,budget);
+const did=n=>steps.filter(s=>s.tool===n);const look=did('search_restaurants').pop();if(look)show(look.args);const big=c.total>Math.min(2000,budget);
 if(did('preview_order').length&&!did('place_order').length&&c.items.length){$('yes').hidden=false;$('yes').textContent=big?'Confirm large order, ₹'+c.total:'Yes, place order';$('yes').onclick=()=>send(big?'yes confirm':'yes')}
 for(const s of did('place_order'))try{follow(JSON.parse(s.result).order_id)}catch{}}
-async function follow(id){if(!id)return;const rd=(await fetch('/api/track/'+id,{headers:headers()})).body.getReader(),d=new TextDecoder();for(;;){const{done,value}=await rd.read();if(done)break;$('live').textContent='Order status: '+d.decode(value).replace(/data: /g,'').trim().replaceAll('_',' ')}}
+async function follow(id){if(!id)return;const rd=(await fetch('/api/track/'+id,{headers:headers()})).body.getReader(),d=new TextDecoder();for(;;){const{done,value}=await rd.read();if(done)break;const st=d.decode(value).replace(/data: /g,'').trim().split('\n').pop().replaceAll('_',' ');if($('live').textContent!=='Order status: '+st){$('live').textContent='Order status: '+st;say('Order '+id+': '+st,'bot')}}}
 function speak(t){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(t||'').replace(/₹\s*([\d,]+)/g,'$1 rupees').replace(/[*#_`|]/g,''));u.lang=/[\u0900-\u097F]/.test(t)?'hi-IN':'en-IN';speechSynthesis.speak(u)}
 const call=async(u,b)=>(await fetch(u,{method:b?'POST':'GET',headers:headers(),body:b&&JSON.stringify(b)})).json();
 async function reorder(){const r=await call('/api/reorder',{});if(r.error)return say(r.error,'bot');say('Ready: '+r.items.map(i=>i.qty+' × '+i.dish).join(', ')+'. Total ₹'+r.total+'. Nothing is ordered until you confirm.','bot');$('yes').hidden=false;$('yes').textContent='Yes, place order';
@@ -69,9 +78,11 @@ for(const v of r.picks){box.append(tile(v.dish,v.dish+', ₹'+v.price+' · '+v.r
 const s=document.createElement('p');s.className='step';s.textContent=r.picks.length?'Weather data by Open-Meteo.com':'No safe matches right now.';box.append(s)}
 const FOOD=[['biryani','🍛','#c2410c'],['pizza','🍕','#dc2626'],['dosa','🫓','#d97706'],['burger','🍔','#b45309'],['noodles','🍜','#be123c'],['paneer','🧀','#ca8a04'],['chicken','🍗','#9a3412'],['idli','🍚','#4d7c0f'],['roll','🌯','#a16207'],['lassi','🥛','#0e7490'],['chai','☕','#78350f'],['ice','🍨','#db2777']];
 function tile(name,label,click){const n=name.toLowerCase(),f=FOOD.find(x=>new RegExp('\\b'+x[0]).test(n))||['meal','🍽️','#c2410c'];const b=document.createElement('button');b.className='tile';b.onclick=click;
-const p=document.createElement('div');p.className='pic';p.style.background='radial-gradient(circle,#ffd166,'+f[2]+')';p.textContent=f[1];const i=new Image();i.alt='';i.onerror=()=>{if(i.src.endsWith('.jpg'))i.src='/img/'+f[0]+'.svg';else i.remove()};i.src='/img/'+f[0]+'.jpg';p.textContent='';p.append(i);
+const p=document.createElement('div');p.className='pic';p.style.background='radial-gradient(circle,#ffd166,'+f[2]+')';p.textContent=f[1];const i=new Image();i.alt='';const slug=name.split(' (')[0].toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');const tries=[slug+'.jpg',f[0]+'.jpg',f[0]+'.svg'];i.onload=()=>p.firstChild.nodeType===3&&p.firstChild.remove();i.onerror=()=>tries.length?i.src='/img/'+tries.shift():i.remove();i.src='/img/'+tries.shift();p.append(i);
 const s=document.createElement('span');s.textContent=label;b.append(p,s);return b}
 for(const [k] of FOOD)$('rail').append(tile(k,k[0].toUpperCase()+k.slice(1),()=>token?send('Show me '+k):$('email').focus()));
+async function show(args){const r=await call('/api/restaurants?'+new URLSearchParams(args));if(!r.results||!r.results.length)return;const box=document.createElement('div');box.className='rail';
+for(const v of r.results)box.append(tile(v.dish,v.dish+', ₹'+v.price+' · '+v.restaurant+' · '+v.eta_min+' min',()=>send('Add '+v.dish+' from '+v.restaurant+' to my cart')));$('log').append(box);box.scrollIntoView({block:'nearest'})}
 function talk(){speechSynthesis.cancel();const S=window.SpeechRecognition||window.webkitSpeechRecognition;if(!S)return say('Voice input needs Chrome or Edge.','bot');const s=new S();s.lang='en-IN';s.onresult=e=>{spoken=true;send(e.results[0][0].transcript)};s.start()}
 $('msg').onkeydown=e=>{if(e.key==='Enter')send()}
 </script>

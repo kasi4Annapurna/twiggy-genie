@@ -2,6 +2,7 @@ import json, os, time, re, asyncio
 from mcp.server.fastmcp import FastMCP, Context
 from mcp.client.streamable_http import streamablehttp_client
 from mcp import ClientSession
+from openai.types.chat import ChatCompletionMessage
 from openai import AsyncOpenAI, RateLimitError, BadRequestError, APIError
 from starlette.responses import JSONResponse, FileResponse, StreamingResponse
 import core
@@ -50,7 +51,22 @@ If the request is ambiguous, ask ONE clarifying question. After changing the car
 Reply in the user's language, including Hinglish. Suggest the usual when relevant.
 Call place_order only after the user says yes. Above Rs 2000 or the profile budget, ask them to reply "yes confirm"."""
 
-async def agent(token, message, emit=lambda step: None):
+async def streamed(say, kw):
+    text, calls = "", {}
+    async for chunk in await complete(stream=True, **kw):
+        if not chunk.choices: continue
+        d = chunk.choices[0].delta
+        if d.content: text += d.content; say(d.content)
+        for c in d.tool_calls or []:
+            x = calls.setdefault(c.index, {"id": "", "type": "function", "function": {"name": "", "arguments": ""}})
+            x["id"] = c.id or x["id"]
+            if c.function:
+                x["function"]["name"] += c.function.name or ""
+                x["function"]["arguments"] += c.function.arguments or ""
+    if not text and not calls: raise ValueError("empty stream")
+    return ChatCompletionMessage(role="assistant", content=text or None, tool_calls=list(calls.values()) or None)
+
+async def agent(token, message, emit=lambda step: None, say=None):
     used = 0
     h, trace, start = history.setdefault(token, []), [], time.time()
     turns = [i for i, x in enumerate(h) if x["role"] == "user"]
@@ -64,9 +80,15 @@ async def agent(token, message, emit=lambda step: None):
             await s.initialize()
             tools = [{"type": "function", "function": {"name": t.name, "description": t.description or t.name, "parameters": t.inputSchema}} for t in (await s.list_tools()).tools]
             for _ in range(8):
-                res = await complete(messages=[{"role": "system", "content": SYSTEM + f"\nProfile: {core.user(token)}\nPast orders, newest first: {core.usual(token)}\nTaste: {core.taste(token)}"}] + h, tools=tools)
-                used += res.usage.total_tokens if res.usage else 0
-                m = res.choices[0].message
+                kw = dict(messages=[{"role": "system", "content": SYSTEM + f"\nProfile: {core.user(token)}\nPast orders, newest first: {core.usual(token)}\nTaste: {core.taste(token)}"}] + h, tools=tools)
+                m = None
+                if say:
+                    try: m = await streamed(say, kw)
+                    except Exception: pass  # fall back to a normal call
+                if m is None:
+                    res = await complete(**kw)
+                    used += res.usage.total_tokens if res.usage else 0
+                    m = res.choices[0].message
                 h.append(m.model_dump(include={"role", "content", "tool_calls"}, exclude_none=True))
                 if not m.tool_calls: return {"reply": m.content, "trace": trace, "tokens": used}
                 for c in m.tool_calls:
@@ -137,7 +159,7 @@ def rest(method, path, fn):
 
 rest("GET", "/api/profile", lambda t, a: core.user(t) | {"allergens": core.user(t)["allergens"]})
 rest("PUT", "/api/profile", core.update_profile)
-rest("GET", "/api/restaurants", lambda t, a: core.search(t, a.get("query", ""), a.get("cuisine", ""), a.get("veg_only") == "true", float(a.get("max_price", 0)), float(a.get("min_rating", 0)), int(a.get("max_eta", 0))))
+rest("GET", "/api/restaurants", lambda t, a: core.search(t, a.get("query", ""), a.get("cuisine", ""), a.get("veg_only") == "true", float(a.get("max_price", 0)), float(a.get("min_rating", 0)), int(a.get("max_eta", 0)), int(a.get("min_spice", 0))))
 rest("GET", "/api/restaurants/{rid}/menu", lambda t, a: core.menu(t, a["rid"]))
 rest("GET", "/api/cravings", lambda t, a: core.cravings(t, a.get("workout") == "1"))
 rest("GET", "/api/taste", lambda t, a: core.taste(t))
@@ -161,7 +183,7 @@ async def stream(req):
     core.limit(t, message)
     q = asyncio.Queue()
     async def work():
-        try: q.put_nowait(dict(await agent(t, message, lambda s: q.put_nowait({"step": s})), cart=core.cart(t), safety=core.safety(t)))
+        try: q.put_nowait(dict(await agent(t, message, lambda s: q.put_nowait({"step": s}), lambda d: q.put_nowait({"delta": d})), cart=core.cart(t), safety=core.safety(t)))
         except Exception:
             history.pop(t, None); q.put_nowait({"error": "The AI model is busy. Wait a minute and retry."})
     async def lines():
@@ -169,14 +191,14 @@ async def stream(req):
         while True:
             x = await q.get()
             yield json.dumps(x) + "\n"
-            if "step" not in x: break
+            if "step" not in x and "delta" not in x: break
         await task
     return StreamingResponse(lines(), media_type="application/x-ndjson")
 
 @mcp.custom_route("/img/{name}", methods=["GET"])
 async def img(req):
     name = req.path_params["name"]
-    if re.fullmatch(r"[a-z]+\.(jpg|svg)", name) and os.path.isfile("img/" + name): return FileResponse("img/" + name)
+    if re.fullmatch(r"[a-z0-9-]+\.(jpg|svg)", name) and os.path.isfile("img/" + name): return FileResponse("img/" + name)
     return JSONResponse({"error": "not found"}, 404)
 
 @mcp.custom_route("/", methods=["GET"])
