@@ -15,6 +15,8 @@ try:
     call("/api/profile", {"budget": 900}, t, "PUT"); assert call("/api/profile", token=t)["budget"] == 900
     d = call("/api/restaurants", token=t)["results"][0]
     assert call(f"/api/restaurants/{d['restaurant_id']}/menu", token=t)["dishes"]
+    assert call("/api/browse?kind=biryani", token=t)["note"]  # none in Pune
+    assert call("/api/browse?kind=dosa", token=t)["results"]
     call("/api/cart", {"dish_id": d["dish_id"]}, t); assert call("/api/cart", token=t)["items"]
     c = call("/api/orders/preview", {}, t)["confirmation_id"]
     o = call("/api/orders", {"confirmation_id": c, "confirm_high_value": True}, t)["order_id"]

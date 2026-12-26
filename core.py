@@ -148,6 +148,23 @@ def search(t, query="", cuisine="", veg_only=False, max_price=0, min_rating=0, m
         if not max_eta or v["eta_min"] <= max_eta: out.append(v)
     return {"results": sorted(out, key=lambda v: -float(v["rating"] or 0))[:6]}
 
+KINDS = {"biryani": "biryani", "dosa": "dosa", "paneer": "paneer", "chicken": "chicken", "rice": "rice|khichdi",
+         "noodles": "noodles|manchurian|kung pao", "idli": "idli|vada|upma", "chaat": "chaat|puri|dabeli|pav|chole|paratha",
+         "curry": "curry|dal|rogan|butter|crab|fish|thali", "roll": "roll", "salad": "salad|bowl",
+         "sweets": "jamun|rasmalai|brownie|custard|chikki"}
+
+def browse(t, kind):  # one card per dish, from its best rated open restaurant
+    p, best = user(t), {}
+    rating = lambda d: float(R[d["rid"]].get("rating") or 0)
+    for d in available(p):
+        base = d["name"].split(" (")[0]
+        if re.search(rf"\b({KINDS[kind]})", base.lower()) and (base not in best or rating(d) > rating(best[base])): best[base] = d
+    out = [view(d, p) for d in sorted(best.values(), key=rating, reverse=True)]
+    note = ""
+    if not out:
+        note = status(t) if "closed now" in status(t) else f"No {kind} that fits your diet is available in {p['city']} right now."
+    return {"results": out, "note": note}
+
 def menu(t, restaurant_id):
     p = user(t)
     return {"dishes": [view(d, p) for d in available(p) if d["rid"] == restaurant_id][:12]}

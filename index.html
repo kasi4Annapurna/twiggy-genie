@@ -19,7 +19,7 @@ aside{background:var(--card);border:1px solid var(--line);border-radius:16px;pad
 .rail,#mood{display:flex;gap:10px;overflow-x:auto;padding:6px 0}#mood{flex-wrap:wrap}
 .tile{flex:0 0 128px;border:0;border-radius:18px;padding:0;overflow:hidden;background:var(--card);box-shadow:0 6px 16px #7a2a0033;text-align:left;transition:transform .15s}.tile:hover{transform:translateY(-4px)}
 .pic{position:relative;height:92px;display:grid;place-items:center;font-size:3rem}.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.tile span{display:block;padding:8px;font-size:.85rem}
-#mood h3,#mood p{flex-basis:100%;margin:2px 0}@media(prefers-reduced-motion:reduce){.tile{transition:none}}
+.grid{display:flex;flex-wrap:wrap;gap:10px}.grid .tile{flex:1 1 170px;max-width:240px;border:1px solid var(--line)}.grid .pic{height:130px}#mood h3,#mood p{flex-basis:100%;margin:2px 0}@media(prefers-reduced-motion:reduce){.tile{transition:none}}
 
 :root{--bg:#f7f7f8;--card:#fff;--ink:#1c1c1c;--line:#e8e8e8;--pop:#e23744}
 @media(prefers-color-scheme:dark){:root{--bg:#121212;--card:#1e1e1e;--ink:#f2f2f2;--line:#333}}
@@ -36,7 +36,7 @@ aside{box-shadow:0 6px 20px #00000014}
 <select id="city"><option>Bengaluru<option>Mumbai<option>Delhi<option>Hyderabad<option>Chennai<option>Pune</select>
 <input id="allergens" placeholder="Allergens, e.g. peanut, dairy"><input id="address" placeholder="Delivery address"><input id="budget" type="number" value="500" aria-label="Budget in rupees">
 <button class="go" onclick="auth('signup')">Sign up</button><button onclick="auth('login')">Log in</button><p id="err" role="alert"></p></div>
-<div id="app" hidden><section><div id="mood"></div><button onclick="mood(1)">I just worked out</button><div id="log" aria-live="polite"></div><div class="row" id="ideas"></div>
+<div id="app" hidden><section><label>Deliver to <select id="where" onchange="move()"><option>Bengaluru<option>Mumbai<option>Delhi<option>Hyderabad<option>Chennai<option>Pune</select></label><div id="mood"></div><button onclick="mood(1)">I just worked out</button><div id="log" aria-live="polite"></div><div class="row" id="ideas"></div>
 <div class="row"><input id="msg" placeholder="Kuch spicy under ₹300, no peanuts"><button class="go" onclick="send()">Send</button><button onclick="talk()">Speak</button><label><input type="checkbox" id="voice" onchange="if(!this.checked)speechSynthesis.cancel()"> Read replies aloud</label></div></section>
 <aside><h3>Your cart</h3><div id="cart">Empty</div><button id="yes" class="go" hidden></button><p id="live"></p>
 <h3>Reorder</h3><button onclick="reorder()">Prepare my last order</button>
@@ -50,7 +50,7 @@ const names={search_restaurants:'Searching dishes',get_menu:'Reading the menu',a
 async function auth(k){const profile={diet:$('diet').value,allergens:$('allergens').value.split(',').map(s=>s.trim()).filter(Boolean),city:$('city').value,address:$('address').value,budget:+$('budget').value};
 const r=await(await fetch('/api/'+k,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value,password:$('password').value,profile})})).json();
 if(!r.token)return $('err').textContent=r.error;token=r.token;
-const p=await(await fetch('/api/profile',{headers:headers()})).json();budget=p.budget;$('auth').hidden=true;$('app').hidden=false;mood();call('/api/taste').then(x=>say(x.favourites?'Welcome back! Craving '+x.favourites[0]+' again? Say "my usual".':'Hi! Tell me your craving, budget and time limit.','bot'));
+const p=await(await fetch('/api/profile',{headers:headers()})).json();budget=p.budget;$('where').value=p.city;$('auth').hidden=true;$('app').hidden=false;mood();call('/api/taste').then(x=>say(x.favourites?'Welcome back! Craving '+x.favourites[0]+' again? Say "my usual".':'Hi! Tell me your craving, budget and time limit.','bot'));
 const h=new Date().getHours(),meal=h<5||h>=22?'a late-night bite':h<11?'breakfast':h<16?'lunch':h<19?'snacks':'dinner';
 for(const t of ['Suggest '+meal,'My usual','Kuch spicy under ₹300']){const b=document.createElement('button');b.textContent=t;b.onclick=()=>send(t);$('ideas').append(b)}}
 async function send(text){const m=text||$('msg').value.trim();if(!m||busy)return;busy=true;$('msg').value='';$('yes').hidden=true;say(m,'me');
@@ -68,21 +68,36 @@ for(const s of did('place_order'))try{follow(JSON.parse(s.result).order_id)}catc
 async function follow(id){if(!id)return;const rd=(await fetch('/api/track/'+id,{headers:headers()})).body.getReader(),d=new TextDecoder();for(;;){const{done,value}=await rd.read();if(done)break;const st=d.decode(value).replace(/data: /g,'').trim().split('\n').pop().replaceAll('_',' ');if($('live').textContent!=='Order status: '+st){$('live').textContent='Order status: '+st;say('Order '+id+': '+st,'bot')}}}
 function speak(t){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(t||'').replace(/₹\s*([\d,]+)/g,'$1 rupees').replace(/[*#_`|]/g,''));u.lang=/[\u0900-\u097F]/.test(t)?'hi-IN':'en-IN';speechSynthesis.speak(u)}
 const call=async(u,b)=>(await fetch(u,{method:b?'POST':'GET',headers:headers(),body:b&&JSON.stringify(b)})).json();
-async function reorder(){const r=await call('/api/reorder',{});if(r.error)return say(r.error,'bot');say('Ready: '+r.items.map(i=>i.qty+' × '+i.dish).join(', ')+'. Total ₹'+r.total+'. Nothing is ordered until you confirm.','bot');$('yes').hidden=false;$('yes').textContent='Yes, place order';
-$('yes').onclick=async()=>{const big=r.needs_high_value_confirmation||r.over_budget;if(big&&!confirm('This is above your limit. Order anyway?'))return;const o=await call('/api/orders',{confirmation_id:r.confirmation_id,confirm_high_value:big});$('yes').hidden=true;if(o.error)return say(o.error,'bot');say('Order placed.','bot');follow(o.order_id)}}
+async function reorder(){const r=await call('/api/reorder',{});if(r.error)return say(r.error,'bot');ready(r)}
+async function pick(v){const c=await call('/api/cart');if(c.error)return say(c.error,'bot');const old=c.items.find(i=>i.dish_id===v.dish_id);
+const body={dish_id:v.dish_id,qty:(old?old.qty:0)+1};let r=await call('/api/cart',body);
+if(r.error&&r.error.includes('another restaurant')&&confirm('Your cart has food from another restaurant. Clear it and add this?')){for(const i of c.items)await call('/api/cart',{dish_id:i.dish_id,qty:0});r=await call('/api/cart',{dish_id:v.dish_id,qty:1})}
+if(r.error)return say(r.error,'bot');const p=await call('/api/orders/preview',{});if(p.error)return say(p.error,'bot');ready(p)}
+function ready(r){$('cart').textContent=r.items.map(i=>i.qty+' \u00d7 '+i.dish+', \u20b9'+i.price*i.qty).join('\n')+'\nTotal \u20b9'+r.total;$('cart').style.whiteSpace='pre-line';say('Ready: '+r.items.map(i=>i.qty+' × '+i.dish).join(', ')+'. Total ₹'+r.total+'. Nothing is ordered until you confirm.','bot');$('yes').hidden=false;$('yes').textContent='Yes, place order';
+$('yes').onclick=async()=>{const big=r.needs_high_value_confirmation||r.over_budget;if(big&&!confirm('This is above your limit. Order anyway?'))return;const o=await call('/api/orders',{confirmation_id:r.confirmation_id,confirm_high_value:big});$('yes').hidden=true;if(o.error)return say(o.error,'bot');$('cart').textContent='Empty';say('Order placed.','bot');follow(o.order_id)}}
 let timer;async function remind(){const r=await call('/api/schedule',{at:$('at').value});if(r.error)return say(r.error,'bot');say('I will prepare your last order at '+r.at+' while this page is open.','bot');clearInterval(timer);let done='';timer=setInterval(()=>{const n=new Date(),d=n.toDateString();if(n.toTimeString().slice(0,5)===r.at&&done!==d){done=d;reorder()}},20000)}
 async function compare(){const r=await call('/api/compare?query='+encodeURIComponent($('cq').value));$('cmp').textContent=r.error||Object.entries(r).map(([k,v])=>k.replace('_',' ')+': '+v.dish+', '+v.restaurant+', ₹'+v.price+', '+v.eta_min+' min').join('\n')||'No safe matches';$('cmp').style.whiteSpace='pre-line'}
 async function mood(w){const r=await call('/api/cravings'+(w?'?workout=1':''));const box=$('mood');box.textContent='';if(r.error)return;
 const h=document.createElement('h3');h.textContent=r.why+(r.temperature!=null?', '+r.temperature+'°C':'');box.append(h);
-for(const v of r.picks){box.append(tile(v.dish,v.dish+', ₹'+v.price+' · '+v.restaurant,()=>send('Add '+v.dish+' from '+v.restaurant+' to my cart')))}
+for(const v of r.picks){box.append(tile(v.dish,v.dish+', ₹'+v.price+' · '+v.restaurant,()=>pick(v)))}
 const s=document.createElement('p');s.className='step';s.textContent=r.picks.length?'Weather data by Open-Meteo.com':'No safe matches right now.';box.append(s)}
-const FOOD=[['biryani','🍛','#c2410c'],['pizza','🍕','#dc2626'],['dosa','🫓','#d97706'],['burger','🍔','#b45309'],['noodles','🍜','#be123c'],['paneer','🧀','#ca8a04'],['chicken','🍗','#9a3412'],['idli','🍚','#4d7c0f'],['roll','🌯','#a16207'],['lassi','🥛','#0e7490'],['chai','☕','#78350f'],['ice','🍨','#db2777']];
+const FOOD=[['biryani','🍛','#c2410c'],['dosa','🫓','#d97706'],['paneer','🧀','#ca8a04'],['chicken','🍗','#9a3412'],['rice','🍚','#4d7c0f'],['noodles','🍜','#be123c'],['idli','🥣','#a16207'],['chaat','🥙','#b45309'],['curry','🍲','#dc2626'],['roll','🌯','#a16207'],['salad','🥗','#4d7c0f'],['sweets','🍮','#db2777']];
+// a real photo for each category, then stand-ins (same diet) for dishes whose photo is missing
+const COVER={biryani:'hyderabadi-chicken-biryani',dosa:'mysore-masala-dosa',paneer:'paneer-butter-masala',chicken:'butter-chicken',rice:'lemon-rice',noodles:'veg-manchurian',idli:'idli-sambar',chaat:'pani-puri',curry:'veg-thali',roll:'chicken-kathi-roll',salad:'paneer-tikka-salad',sweets:'rasmalai'};
+const ALT={'masala-dosa':'mysore-masala-dosa','veg-dum-biryani':'paneer-biryani','mutton-biryani':'hyderabadi-chicken-biryani','vada-pav':'pav-bhaji','gulab-jamun':'rasmalai','fruit-custard':'rasmalai','jeera-rice':'lemon-rice','kadai-paneer':'paneer-butter-masala','rava-upma':'millet-khichdi','sprouts-chaat':'bhel-puri','veg-hakka-noodles':'veg-manchurian','quinoa-salad':'paneer-tikka-salad','grilled-chicken-bowl':'chettinad-chicken','prawn-curry':'crab-masala'};
 function tile(name,label,click){const n=name.toLowerCase(),f=FOOD.find(x=>new RegExp('\\b'+x[0]).test(n))||['meal','🍽️','#c2410c'];const b=document.createElement('button');b.className='tile';b.onclick=click;
-const p=document.createElement('div');p.className='pic';p.style.background='radial-gradient(circle,#ffd166,'+f[2]+')';p.textContent=f[1];const i=new Image();i.alt='';const slug=name.split(' (')[0].toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');const tries=[slug+'.jpg',f[0]+'.jpg',f[0]+'.svg'];i.onload=()=>p.firstChild.nodeType===3&&p.firstChild.remove();i.onerror=()=>tries.length?i.src='/img/'+tries.shift():i.remove();i.src='/img/'+tries.shift();p.append(i);
+const p=document.createElement('div');p.className='pic';p.style.background='radial-gradient(circle,#ffd166,'+f[2]+')';p.textContent=f[1];const i=new Image();i.alt='';const slug=name.split(' (')[0].toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');const tries=[slug+'.jpg',(ALT[slug]||COVER[f[0]]||slug)+'.jpg',f[0]+'.svg'];i.onload=()=>p.firstChild.nodeType===3&&p.firstChild.remove();i.onerror=()=>tries.length?i.src='/img/'+tries.shift():i.remove();i.src='/img/'+tries.shift();p.append(i);
 const s=document.createElement('span');s.textContent=label;b.append(p,s);return b}
-for(const [k] of FOOD)$('rail').append(tile(k,k[0].toUpperCase()+k.slice(1),()=>token?send('Show me '+k):$('email').focus()));
-async function show(args){const r=await call('/api/restaurants?'+new URLSearchParams(args));if(!r.results||!r.results.length)return;const box=document.createElement('div');box.className='rail';
-for(const v of r.results)box.append(tile(v.dish,v.dish+', ₹'+v.price+' · '+v.restaurant+' · '+v.eta_min+' min',()=>send('Add '+v.dish+' from '+v.restaurant+' to my cart')));$('log').append(box);box.scrollIntoView({block:'nearest'})}
+for(const [k] of FOOD)$('rail').append(tile(k,k[0].toUpperCase()+k.slice(1),()=>token?browse(k):$('email').focus()));
+async function move(){const c=await call('/api/cart');for(const i of c.items||[])await call('/api/cart',{dish_id:i.dish_id,qty:0});
+const r=await(await fetch('/api/profile',{method:'PUT',headers:headers(),body:JSON.stringify({city:$('where').value})})).json();if(r.error)return say(r.error,'bot');
+$('cart').textContent='Empty';$('yes').hidden=true;for(const g of document.querySelectorAll('#log .grid'))g.remove();say('Delivering to '+r.city+' now. Your cart was cleared.','bot');mood()}
+async function browse(k){const r=await call('/api/browse?kind='+k);if(r.error||!r.results.length)return say(r.error||r.note,'bot');
+say(k[0].toUpperCase()+k.slice(1)+': tap a dish to add it','step');grid(r.results)}
+function grid(list){const box=document.createElement('div');box.className='grid';
+for(const v of list)box.append(tile(v.dish,v.dish+', \u20b9'+v.price+' \u00b7 '+v.restaurant+' \u00b7 '+v.eta_min+' min',()=>pick(v)));$('log').append(box);box.scrollIntoView({block:'nearest'})}
+async function show(args){const r=await call('/api/restaurants?'+new URLSearchParams(args));if(!r.results||!r.results.length)return;const box=document.createElement('div');box.className='grid';
+for(const v of r.results)box.append(tile(v.dish,v.dish+', ₹'+v.price+' · '+v.restaurant+' · '+v.eta_min+' min',()=>pick(v)));$('log').append(box);box.scrollIntoView({block:'nearest'})}
 function talk(){speechSynthesis.cancel();const S=window.SpeechRecognition||window.webkitSpeechRecognition;if(!S)return say('Voice input needs Chrome or Edge.','bot');const s=new S();s.lang='en-IN';s.onresult=e=>{spoken=true;send(e.results[0][0].transcript)};s.start()}
 $('msg').onkeydown=e=>{if(e.key==='Enter')send()}
 </script>

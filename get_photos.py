@@ -2,7 +2,12 @@
 import json, re, os, time, urllib.request as u, urllib.parse as q
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 H = {"User-Agent": "TwiggyGenieStudentProject/1.0"}
-def get(url): return u.urlopen(u.Request(url, headers=H), timeout=20).read()
+def get(url):
+    for wait in (30, 60, 120, None):
+        try: return u.urlopen(u.Request(url, headers=H), timeout=20).read()
+        except Exception as e:
+            if wait is None or getattr(e, "code", 429) != 429: raise
+            print("  waiting", wait, "seconds, then retrying", flush=True); time.sleep(wait)
 names = sorted({d["name"].split(" (")[0] for d in json.load(open("data/dishes.json", encoding="utf-8"))})
 print(len(names), "dishes")
 for n in names:
@@ -24,4 +29,4 @@ for n in names:
             print("ok", n); break
         except Exception as e:
             print("skip", n, e); break
-    time.sleep(1)
+    time.sleep(5)
