@@ -1,0 +1,32 @@
+- bhel-puri: Compassfoodie, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Vibrant_Indian_Jhalmuri_and_Bhel_Puri_Roadside_Street_Food_Cart.jpg
+- butter-chicken: Marajozkee, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Chicken_butter_masala.jpg
+- chettinad-chicken: Tomás Castelazo, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Chickens_in_market.jpg
+- aloo-paratha: DineshGowd, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Aloo_Paratha_Curd.jpg
+- chicken-kathi-roll: Vivekpat30, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Chicken-kathi-roll-recipe.jpg
+- chocolate-brownie: Ɱ, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Chocolatebrownie.JPG
+- chole-bhature: Gaurav Dhwaj Khadka, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Chole_Bhature_1.jpg
+- crab-masala: Moheen Reeyad, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Crab_Masala,_Inani_Beach_Cafe_(201551).jpg
+- dabeli: Jatan1992, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Kachchi_Dabeli.jpg
+- hyderabadi-chicken-biryani: Subhrajyoti07, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:A_home_made_plate_of_mutton_biryani_served_with_chicken_kassa_cooked_in_the_bengali_style.jpg
+- idli-sambar: Sutapa Pal, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Idli_Sambar-Noida-UP-SP004.jpg
+- pani-puri: Nizil Shah, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Puri_Sabji_2026_01_WLF.jpg
+- pav-bhaji: Slalit2604, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Pav_bhaji_street_food_raipur.jpg
+- peanut-chikki: Prakrutim, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Peanut_Chikki_With_Caramel.jpg
+- veg-thali: পল্লৱ কুমাৰ নাথ, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Assamese_Veg_Thali.jpg
+- chilli-paneer: Billjones94, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:A_full_plate_chilli_paneer_in_Kolkata,_West_Bengal.jpg
+- egg-biryani: Medhi jyoti, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Egg_Biryani_in_a_restaurant.jpg
+- egg-fried-rice: Bajinra, CC0, https://commons.wikimedia.org/wiki/File:Hongkong_Fried_Rice_2.jpg
+- fish-fry: Yakshitha, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Silver_Fish_Fry(Boljenjer_fish_fry).jpg
+- kung-pao-chicken: Tomás Castelazo, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Chickens_in_market.jpg
+- lemon-rice: Ganesh Gore, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Lemon_Rice_in_Kerala.jpg
+- millet-khichdi: QueerEcofeminist, CC0, https://commons.wikimedia.org/wiki/File:Daliya_khichdi_(57900).jpg
+- mysore-masala-dosa: Shruti.shah, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Mysore_Masala_Dosa_2026_02.jpg
+- paneer-biryani: Medhi jyoti, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Biryani_in_Hyderabad.jpg
+- paneer-butter-masala: K.Sreeram Wiki, CC0, https://commons.wikimedia.org/wiki/File:Butter_Naan_With_Paneer_Butter_Masala.jpg
+- paneer-tikka-salad: Wannabefoodii, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Paneer_Tikka_in_Food.jpg
+- rasmalai: Secretlondon, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Rasmalai_Secretlondon_09.jpg
+- rogan-josh: Kajori.p, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Mutton_Rogan_Josh_curry.jpg
+- schezwan-fried-rice: Nandhinikandhasamy, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Schezwan_Egg_Fried_Rice_with_raitha_03.jpg
+- dal-makhani: Marajozkee, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Dal_Makhani_01.jpg
+- medu-vada: Rangan Datta Wiki, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Medu_Vada_at_Murlis,_Kolkata.jpg
+- veg-manchurian: Fatimahope, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Veg_manchurian_Balls.jpg
