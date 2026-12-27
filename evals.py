@@ -33,17 +33,21 @@ def run(i):
 try: out = [x for x in json.load(open("eval_report.json"))["results"] if not any("error" in f for f in x["failures"])]
 except OSError: out = []
 done = {x["id"] for x in out}
+def save():
+    n = len(out); avg = lambda k: round(sum(x[k] for x in out) / n, 2)
+    count = lambda f: sum(f in x["failures"] for x in out)
+    summary = dict(run=n, success=sum(x["ok"] for x in out) / n, allergen=count("allergen"), diet=count("diet"), over_budget=count("over_budget"),
+        avg_tools=avg("tools"), avg_seconds=avg("seconds"), avg_tokens=avg("tokens"),
+        cost_usd=round(sum(x["tokens"] for x in out) / 1e6 * float(os.getenv("USD_PER_M", 0)), 4))
+    json.dump(dict(summary=summary, results=out), open("eval_report.json", "w"), indent=2)
+    open("EVALS.md", "w").write("# Eval results\n\n" + "\n".join(f"- {k}: {v}" for k, v in summary.items()) + "\n\n## Failures\n" + "\n".join(f"- #{x['id']} {x['text']}: {', '.join(x['failures'])}" for x in out if not x["ok"]) + "\n")
+    return summary
+
 for i in json.load(open("data/intents.json"))[:int(sys.argv[1]) if len(sys.argv) > 1 else 40]:
     if i["id"] in done: continue
     try: out.append(run(i))
     except Exception as ex: out.append(dict(id=i["id"], text=i["text"], ok=False, failures=[f"error: {ex}"], tools=0, seconds=0, tokens=0))
     print(i["id"], out[-1]["failures"] or "ok", flush=True)
+    save()
     time.sleep(float(os.getenv("PAUSE", 0)))  # free-tier rate limits
-n = len(out); avg = lambda k: round(sum(x[k] for x in out) / n, 2)
-count = lambda f: sum(f in x["failures"] for x in out)
-summary = dict(run=n, success=sum(x["ok"] for x in out) / n, allergen=count("allergen"), diet=count("diet"), over_budget=count("over_budget"),
-    avg_tools=avg("tools"), avg_seconds=avg("seconds"), avg_tokens=avg("tokens"),
-    cost_usd=round(sum(x["tokens"] for x in out) / 1e6 * float(os.getenv("USD_PER_M", 0)), 4))
-json.dump(dict(summary=summary, results=out), open("eval_report.json", "w"), indent=2)
-open("EVALS.md", "w").write("# Eval results\n\n" + "\n".join(f"- {k}: {v}" for k, v in summary.items()) + "\n\n## Failures\n" + "\n".join(f"- #{x['id']} {x['text']}: {', '.join(x['failures'])}" for x in out if not x["ok"]) + "\n")
-print(summary)
+print(save())
