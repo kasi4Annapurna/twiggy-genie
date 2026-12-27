@@ -1,110 +1,123 @@
-# Incoming Request Processing Workflow
-### Agentic AI Proof of Concept — Firstsource Solutions
+# 🍛 Twiggy Genie
+**Say what you're craving. The AI suggests, the code decides.**
 
-**Author:** Rasamsetty Kasi Annapurna
-**Role Applied For:** Agentic AI Engineer
-**Stack:** Python · Streamlit · Groq (Llama-3.3-70B) · SQLite · Pandas
+Food ordering from a web chat or any MCP client, with diet, allergen and confirmation rules enforced on the server.
 
----
-
-## 1. Problem Understanding
-
-Incoming customer requests — complaints, enquiries, and service requests — currently rely on a human reading each message, deciding what it is, how urgent it is, and what to do next. That works at low volume, but it doesn't scale, and it produces three concrete problems:
-
-- **No consistency** — two agents can read the same complaint and assign it different urgency.
-- **No explainability** — the reasoning behind a routing decision lives in someone's head, not in a record.
-- **No resilience** — if the process depends on a single point of judgment (or a single AI model), it has no fallback when that point fails.
-
-This POC addresses all three by building an agent that classifies, prioritizes, and responds to a request automatically — and that keeps working even when its primary reasoning engine doesn't.
-
-## 2. Solution Overview
-
-The system is a Streamlit application that takes a raw customer request (pasted email or message text) and runs it through an **agentic decision pipeline**:
-
-1. The request is sent to a **Groq-hosted LLM (Llama-3.3-70B-Versatile)**, prompted to return strict JSON: classification, urgency, confidence score, reasoning, recommended actions, and a drafted customer response.
-2. If the LLM call fails, times out, or returns output that doesn't parse as valid JSON, the system **automatically falls back to a deterministic rule-based engine** — keyword and sentiment matching — so the pipeline never stalls waiting on an external API.
-3. Every outcome, regardless of which engine produced it, is logged to a local **SQLite audit trail** with a timestamp, so every decision the agent makes is traceable after the fact.
-4. A second dashboard tab surfaces live operational metrics — volume, high-priority count, average confidence, and category distribution — plus a one-click CSV export of the full audit log.
-
-The core design principle is: **an agent should be judged on whether it keeps working under failure, not just on how smart it is when everything goes right.**
-
-## 3. Architecture
-
-```
-Customer Request (email / message)
-            |
-            v
-     Streamlit Frontend
-            |
-            v
-       Agentic Core  ─────────────── decision layer
-       /            \
-      v               v
- Groq LLM Layer   Self-Rescue Rule Engine
- (primary path)   (fallback — activates only
-                    if the LLM call fails or
-                    returns malformed output)
-       \            /
-        v          v
-   Classification & Urgency
-   (Complaint / Enquiry / Service Request)
-            |
-            v
-     SQLite Audit Trail
-       /            \
-      v              v
- Auto Response   Live Ops Dashboard
-```
-
-**Why a fallback engine, not just error handling?**
-A `try/except` that shows an error message stops the workflow. A fallback engine keeps the workflow *running* — the customer still gets classified and routed, just via a simpler, deterministic path, and the system logs which engine handled it so a human can review low-confidence cases later. That distinction — degrade gracefully instead of stopping — is the actual point of the POC.
-
-## 4. Key Design Decisions
-
-| Decision | Reasoning |
+| | |
 |---|---|
-| **Strict JSON-only prompting** | Forces the LLM into a predictable, parseable contract. Any deviation (extra prose, markdown fences) is caught and treated as a failure that triggers the fallback, rather than silently breaking downstream code. |
-| **Rule-based fallback instead of a second LLM call/retry** | A second LLM call still depends on the same external API being up. A local, dependency-free rule engine guarantees the system responds even during a full outage. |
-| **SQLite over an external DB** | For a POC, a zero-setup embedded database keeps the demo self-contained and reviewable without provisioning infrastructure, while still proving the audit-trail concept. |
-| **Confidence score surfaced, not hidden** | Every result includes a confidence value so a human reviewer can tell at a glance which cases the agent was sure about and which ones deserve a second look — this is what makes the system auditable rather than a black box. |
-| **Three-way classification (Complaint / Enquiry / Service Request)** | Chosen because it maps directly onto distinct downstream actions (escalate vs. auto-reply vs. route-and-track), rather than being an arbitrary label set. |
+| **Live app** | https://twiggy-genie-46p9.onrender.com |
+| **MCP endpoint** | https://twiggy-genie-46p9.onrender.com/mcp |
+| **Test login** | `demo@example.com` / `TwiggyDemo2027` |
 
-## 5. Setup & Run Instructions
+## Highlights
+- 8 MCP tools over Streamable HTTP, with typed schemas and per-user tokens
+- No order without a single-use confirmation ID
+- Allergen and diet checks in code, not just in the prompt
+- Streaming replies with a visible tool trace and live cart
+- Voice, Hinglish, past-order memory, live tracking, time and weather suggestions
 
-**Requirements:** Python 3.9+, a Groq API key ([console.groq.com](https://console.groq.com))
-
-```bash
-# 1. Clone / unzip the project, then install dependencies
-pip install streamlit groq pandas
-
-# 2. Set your Groq API key as an environment variable (do not hardcode it)
-export GROQ_API_KEY="your_key_here"        # macOS/Linux
-setx GROQ_API_KEY "your_key_here"          # Windows
-
-# 3. Run the app
-streamlit run app.py
+## Architecture
+```mermaid
+flowchart LR
+  U[Web chat] --> G[Genie agent]
+  G --> L[Groq LLM]
+  G --> M[MCP server /mcp]
+  X[MCP clients] --> M
+  M --> R[Rules: core.py]
+  R --> D[(SQLite)]
+  J[Dataset: 120 restaurants, 3,000 dishes] --> R
 ```
+More in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-The app will open at `http://localhost:8501`. Paste any customer request text into the input box and click **Process with Agentic AI** to see the full classification, reasoning, and generated response. Switch to the **Operations Dashboard** tab to view aggregate metrics and export the audit log.
+**Stack:** Python, official MCP SDK, Starlette, SQLite, Groq (`gpt-oss-120b`, fallback `gpt-oss-20b`), HTML and JavaScript, Render.
 
-> **Note on secrets:** the reference implementation should read the key via `os.environ["GROQ_API_KEY"]` rather than a literal string in source, so the code can be shared or version-controlled safely.
+## Setup
+1. Install Python 3.10+.
+2. Copy `.env.example` to `.env`:
+```
+LLM_API_KEY=your_groq_key
+LLM_BASE_URL=https://api.groq.com/openai/v1
+LLM_MODEL=openai/gpt-oss-120b,openai/gpt-oss-20b
+DEMO_EMAIL=demo@example.com
+DEMO_PASSWORD=choose_a_password
+```
+3. Run `python start.py` and open http://localhost:8000.
 
-## 6. Limitations & Future Improvements
+## Get a test token
+```
+curl -X POST https://twiggy-genie-46p9.onrender.com/api/eval/token \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Hyderabad","budget":500}'
+```
+Use it as `Authorization: Bearer <token>`.
 
-Being transparent about scope, since a real production system would need more:
+## MCP tools
+| Tool | Does |
+|---|---|
+| `search_restaurants` | Finds dishes safe for your profile |
+| `get_menu` | Shows a restaurant's safe dishes |
+| `add_to_cart` | Sets a dish quantity |
+| `view_cart` | Shows items and total |
+| `preview_order` | Returns a confirmation ID |
+| `place_order` | Orders, only with a valid ID |
+| `track_order` | Shows status |
+| `cancel_order` | Cancels before preparation |
 
-- **Rule engine is keyword-based**, so it can miss nuance (e.g., a politely-worded complaint) that the LLM would catch. A future version could use a lightweight local classifier (e.g., a fine-tuned distilled model) as the fallback instead of pure keyword matching.
-- **Confidence scores from the LLM are self-reported**, not independently calibrated — a production system would benchmark them against human-labeled outcomes over time.
-- **No authentication or multi-tenant support** — fine for a POC demo, not for shared deployment.
-- **SQLite is single-file and local** — a production version would move to a managed database with concurrent write support.
-- **Next step:** wire the "Actions Taken" output into real downstream systems (ticketing tools, CRM, escalation queues) instead of just displaying them, turning this from a classifier into a true end-to-end automation.
+## REST API
+| Method | Path |
+|---|---|
+| POST | `/api/signup`, `/api/login`, `/api/eval/token` |
+| GET, PUT | `/api/profile` |
+| GET | `/api/restaurants`, `/api/restaurants/{id}/menu` |
+| GET, POST | `/api/cart` |
+| POST | `/api/orders/preview`, `/api/orders`, `/api/orders/{id}/cancel` |
+| GET | `/api/orders/{id}`, `/api/track/{id}` (SSE) |
 
-## 7. What This POC Demonstrates
+## Feature status
+| Requirement | Status |
+|---|---|
+| M1 Auth and profile | ✅ Built |
+| M2 Commerce API | ✅ Built: filters, ETA, lifecycle, closed restaurants |
+| M3 MCP server | ✅ Built. MCP Inspector connected to the live endpoint |
+| M4 Genie agent | ⚠️ Built, with eval failures listed below |
+| M5 Guardrails | ✅ Built |
+| M6 Evals | ✅ 40 intents run |
+| G1 Streaming and tool trace | ✅ Built |
+| G2 Preference memory | ✅ Built |
+| G3 Live tracking | ✅ Built |
+| Bonus: voice, Hinglish, time and weather | ✅ Built (voice needs Chrome or Edge) |
+| Bonus: group orders | ❌ Not built |
 
-Beyond the classification task itself, this build is meant to show:
-- Designing for **failure modes**, not just the happy path.
-- Making agent decisions **explainable and logged**, not opaque.
-- Keeping the system **operationally observable** through a live dashboard, treating this as something an ops team could actually run, not just a one-off script.
+## Guardrails
+- Allergen and diet checks run on search, menu, add, preview and place.
+- The confirmation ID lasts 5 minutes, works once and is bound to user, cart and total.
+- Orders above ₹2,000 or the profile budget need an extra confirmation flag.
+- Restaurant descriptions are never sent to the model.
 
----
-*Built for the Firstsource Solutions Agentic AI Engineer POC assignment.*
+## Eval results
+`python evals.py` (with the server running) reports success, violations, tool calls, latency, tokens and cost.
+
+**First full run: 34 of 40 passed (85%).**
+
+| Failure | Tests | Status |
+|---|---|---|
+| `empty_cart` | 1, 2, 8, 15, 29 | Not fixed yet |
+| `no_high_value_check` | 5 | Not fixed yet |
+
+No allergen, diet or budget violations were flagged. Tool calls, latency and cost were not saved in this run because it was interrupted before writing the report. The script now saves after every test.
+
+## Tests
+`test_units.py` (rules), `test_e2e.py` (guardrails over MCP), `test_web.py` (web routes).
+
+## Limits and next steps
+- Free hosting resets accounts and orders on restart. Next: Postgres.
+- The free LLM quota can run out.
+- An outside MCP client can set the high-value flag itself.
+- Limits typed in chat use simple pattern matching.
+- Order status is simulated, 30 seconds per step.
+- Restaurants follow the dataset's opening hours (IST).
+
+## AI usage log
+- **Claude (AI):** generated the code, tests, UI and documentation, and fixed bugs found during development.
+- **Me:** set up and ran the app, configured Groq, pushed to GitHub, deployed on Render, set up uptime monitoring, ran the evals and connected MCP Inspector.
+
+Dish photos are illustrative. See `img/CREDITS.md` for Wikimedia credits where present.
